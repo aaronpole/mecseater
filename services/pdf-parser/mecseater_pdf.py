@@ -91,13 +91,39 @@ def find_slot(text, exam_date):
     return match.group(1).strip()
 
 
+def extract_page_lines(page):
+    """Rebuild visual text rows from word coordinates, independent of font or draw order.
+
+    Some KTU PDFs place bold seat cells in separate PDF text blocks. PyMuPDF's
+    block ordering can move those cells away from their actual student rows.
+    Grouping words by their vertical position keeps every cell with its row.
+    """
+    words = page.get_text("words")
+    words.sort(key=lambda word: (word[1], word[0]))
+
+    visual_rows = []
+    for word in words:
+        y_position = word[1]
+        if not visual_rows or abs(y_position - visual_rows[-1][0]) > 4:
+            visual_rows.append([y_position, [word]])
+        else:
+            row_y, row_words = visual_rows[-1]
+            row_words.append(word)
+            visual_rows[-1][0] = sum(item[1] for item in row_words) / len(row_words)
+
+    return [
+        " ".join(word[4] for word in sorted(row_words, key=lambda word: word[0]))
+        for _, row_words in visual_rows
+    ]
+
+
 def parse_pdf(pdf_path):
     pdf_path = Path(pdf_path).resolve()
     if not pdf_path.exists():
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
 
     doc = fitz.open(str(pdf_path))
-    pages = [page.get_text("text") for page in doc]
+    pages = ["\n".join(extract_page_lines(page)) for page in doc]
     combined = "\n".join(pages)
     exam_date = find_exam_date(combined)
     slot = find_slot(combined, exam_date)
