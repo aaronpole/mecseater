@@ -97,7 +97,8 @@ def parse_pdf(pdf_path):
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
 
     doc = fitz.open(str(pdf_path))
-    pages = [page.get_text("text") for page in doc]
+    # Sort extracted spans by page position so bold/embedded-font seat cells stay in their table rows.
+    pages = [page.get_text("text", sort=True) for page in doc]
     combined = "\n".join(pages)
     exam_date = find_exam_date(combined)
     slot = find_slot(combined, exam_date)
