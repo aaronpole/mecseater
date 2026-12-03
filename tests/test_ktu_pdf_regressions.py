@@ -196,5 +196,41 @@ class KtuPdfRegressionTests(unittest.TestCase):
             ],
         )
 
+
+    def test_parses_bold_seat_numbers_in_their_visual_table_rows(self):
+        document = fitz.open()
+        page = document.new_page()
+        page.insert_text((72, 40), "B.Tech S5 Exam Nov 2026")
+        page.insert_text((72, 60), "03-12-2026 Thursday AN")
+        page.insert_text((72, 90), "ROOM 201")
+
+        rows = [
+            ("1", "A01", "MDL24ME001", "FIRST SYNTHETIC STUDENT", "PBMET504", 150),
+            ("2", "A02", "MDL24ME002", "SECOND SYNTHETIC STUDENT", "PBMET504", 170),
+        ]
+        for number, _seat, roll, name, course, y in rows:
+            page.insert_text((72, y), number)
+            page.insert_text((135, y), roll)
+            page.insert_text((260, y), name)
+            page.insert_text((450, y), course)
+
+        # Simulate PDFs that write bold seat cells later in the content stream.
+        for _number, seat, _roll, _name, _course, y in rows:
+            page.insert_text((96, y), seat, fontname="hebo")
+
+        document.save(self.pdf_path)
+        document.close()
+
+        result = parse_pdf(self.pdf_path)
+
+        self.assertEqual(
+            [(row["rollNo"], row["seatNo"], row["roomNo"]) for row in result["records"]],
+            [
+                ("MDL24ME001", "A01", "201"),
+                ("MDL24ME002", "A02", "201"),
+            ],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
