@@ -28,10 +28,10 @@ const parsedArrangementSchema = z.object({
   slot: z.string().nullable(),
   records: z.array(
     z.object({
-      name: z.string().trim().min(1),
-      rollNo: z.string().trim().min(1),
-      roomNo: z.string().trim().min(1),
-      seatNo: z.string().trim().min(1),
+      name: z.string().trim(),
+      rollNo: z.string().trim(),
+      roomNo: z.string().trim(),
+      seatNo: z.string().trim(),
     }),
   ).min(1),
 });
@@ -143,17 +143,6 @@ export async function parsePdfBytes(pdfBytes: Buffer): Promise<ParsedArrangement
   const result = parsedArrangementSchema.safeParse(payload);
   if (!result.success || !parseDateFromText(result.data.examDate) || result.data.examDate !== parseDateFromText(result.data.examDate)) {
     throw new PdfParserServiceError('PDF parser service returned invalid parsed data.', 502);
-  }
-
-  const rollNumbers = new Set<string>();
-  const seats = new Set<string>();
-  for (const record of result.data.records) {
-    const roomSeat = `${record.roomNo}\u0000${record.seatNo}`;
-    if (rollNumbers.has(record.rollNo.toLowerCase()) || seats.has(roomSeat.toLowerCase())) {
-      throw new PdfParserServiceError('PDF parser service returned conflicting student records.', 502);
-    }
-    rollNumbers.add(record.rollNo.toLowerCase());
-    seats.add(roomSeat.toLowerCase());
   }
 
   return result.data;

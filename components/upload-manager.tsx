@@ -20,6 +20,8 @@ import {
   Lock,
 } from 'lucide-react';
 
+type StudentRecord = { name: string; rollNo: string; roomNo: string; seatNo: string };
+
 type Arrangement = {
   id: number;
   exam_date: string;
@@ -40,6 +42,8 @@ export function UploadManager({
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [previewRecords, setPreviewRecords] = useState<StudentRecord[] | null>(null);
+  const [previewMeta, setPreviewMeta] = useState<{ examDate: string; slot: string | null } | null>(null);
   const [loginForm, setLoginForm] = useState({ username: 'admin', password: '' });
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -97,26 +101,53 @@ export function UploadManager({
     try {
       const formData = new FormData();
       formData.append('file', file);
+      formData.append('preview', 'true');
       const response = await fetch('/api/upload', { method: 'POST', body: formData });
       const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload.error || 'Upload failed');
+        throw new Error(payload.error || 'PDF preview failed');
       }
-      setArrangement(payload.arrangement);
-      setStatus(
-        payload.cleanupPending
-          ? 'Upload succeeded. Cleanup of the previous PDF is pending and will be retried.'
-          : `Upload succeeded: ${payload.arrangement?.pdf_name || 'new seating arrangement'} imported.`,
-      );
-      setFile(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      setPreviewRecords(payload.records || []);
+      setPreviewMeta({ examDate: payload.examDate, slot: payload.slot });
+      setStatus('PDF extracted. Review and correct the records below before publishing.');
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'Upload failed');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handlePublishReviewed() {
+    if (!file || !previewRecords || !previewMeta) return;
+    setSubmitting(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('records', JSON.stringify(previewRecords));
+      const response = await fetch('/api/upload', { method: 'POST', body: formData });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Publish failed');
+      setArrangement(payload.arrangement);
+      setPreviewRecords(null);
+      setPreviewMeta(null);
+      setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setStatus(payload.cleanupPending
+        ? 'Published. Cleanup of the previous PDF is pending and will be retried.'
+        : `Published ${payload.records} student records successfully.`);
+    } catch (publishError) {
+      setError(publishError instanceof Error ? publishError.message : 'Publish failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function updatePreviewRecord(index: number, field: keyof StudentRecord, value: string) {
+    setPreviewRecords((current) => current?.map((record, row) =>
+      row === index ? { ...record, [field]: value } : record
+    ) ?? null);
   }
 
   async function handleDelete() {
@@ -369,7 +400,11 @@ export function UploadManager({
               id="pdf-upload-input"
               type="file"
               accept="application/pdf"
-              onChange={(event: ChangeEvent<HTMLInputElement>) => setFile(event.target.files?.[0] || null)}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                setFile(event.target.files?.[0] || null);
+                setPreviewRecords(null);
+                setPreviewMeta(null);
+              }}
               className="sr-only"
             />
             <label
@@ -437,6 +472,50 @@ export function UploadManager({
           </div>
         </form>
 
+        {previewRecords && previewMeta && (
+          <section className="space-y-4 rounded-lg border border-[#333333] bg-[#090909] p-4">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Review extracted seating records</h3>
+                <p className="text-xs text-[#a3a3a3]">
+                  {previewRecords.length.toLocaleString()} records · Exam date {previewMeta.examDate} · {previewMeta.slot || 'Slot not detected'}
+                </p>
+              </div>
+              <span className="text-xs text-[#a3a3a3]">Edit any cell before publishing</span>
+            </div>
+            <div className="max-h-[520px] overflow-auto rounded border border-[#262626]">
+              <table className="w-full min-w-[720px] text-left text-xs">
+                <thead className="sticky top-0 bg-[#171717] text-[#a3a3a3]">
+                  <tr>{['Name', 'Roll number', 'Room', 'Seat'].map((heading) => <th key={heading} className="px-2 py-2 font-medium">{heading}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {previewRecords.map((record, index) => (
+                    <tr key={index} className="border-t border-[#262626]">
+                      {(['name', 'rollNo', 'roomNo', 'seatNo'] as const).map((field) => (
+                        <td key={field} className="p-1">
+                          <input
+                            aria-label={`Student ${index + 1} ${field}`}
+                            value={record[field]}
+                            onChange={(event) => updatePreviewRecord(index, field, event.target.value)}
+                            className="w-full rounded border border-[#333333] bg-[#111111] px-2 py-1.5 text-white outline-none focus:border-white"
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button type="button" onClick={handlePublishReviewed} disabled={submitting || previewRecords.length === 0} className="h-10">
+                {submitting ? 'Publishing...' : 'Confirm & Publish Reviewed Records'}
+              </Button>
+              <Button type="button" variant="outline" disabled={submitting} onClick={() => { setPreviewRecords(null); setPreviewMeta(null); }} className="h-10">
+                Cancel preview
+              </Button>
+            </div>
+          </section>
+        )}
         {/* Feedback Messages */}
         {error && (
           <Alert variant="error" className="flex items-start gap-2.5">
