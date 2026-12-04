@@ -232,5 +232,47 @@ class KtuPdfRegressionTests(unittest.TestCase):
         )
 
 
+
+    def test_keeps_unusual_identifiers_and_duplicate_rows_for_admin_review(self):
+        write_pdf(
+            self.pdf_path,
+            [
+                "B.Tech S5 Exam Nov 2026",
+                "03-12-2026 Thursday AN",
+                "ROOM NO. 201",
+                "1",
+                "Seat-X",
+                "unusual_roll/id_2026",
+                "STUDENT ONE",
+                "Course-X",
+                "2",
+                "Seat-X",
+                "unusual_roll/id_2026",
+                "STUDENT TWO",
+                "Course-X",
+            ],
+        )
+        result = parse_pdf(self.pdf_path)
+        self.assertEqual(len(result["records"]), 2)
+        self.assertEqual(result["records"][0]["seatNo"], "Seat-X")
+        self.assertEqual(result["records"][0]["rollNo"], "unusual_roll/id_2026")
+
+    def test_bold_room_header_is_extracted_by_position(self):
+        document = fitz.open()
+        page = document.new_page()
+        page.insert_text((72, 55), "03-12-2026 Thursday AN")
+        page.insert_text((72, 85), "ROOM")
+        page.insert_text((130, 85), "Room-X", fontname="hebo")
+        page.insert_text((72, 120), "1")
+        page.insert_text((135, 120), "Seat-X")
+        page.insert_text((240, 120), "roll/custom-01")
+        page.insert_text((360, 120), "BOLD ROOM STUDENT")
+        page.insert_text((500, 120), "Course-X")
+        document.save(self.pdf_path)
+        document.close()
+        result = parse_pdf(self.pdf_path)
+        self.assertEqual(result["records"][0]["roomNo"], "Room-X")
+        self.assertEqual(result["records"][0]["seatNo"], "Seat-X")
+
 if __name__ == "__main__":
     unittest.main()
