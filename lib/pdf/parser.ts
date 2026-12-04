@@ -28,10 +28,10 @@ const parsedArrangementSchema = z.object({
   slot: z.string().nullable(),
   records: z.array(
     z.object({
-      name: z.string().trim().min(1),
-      rollNo: z.string().trim().min(1),
-      roomNo: z.string().trim().min(1),
-      seatNo: z.string().trim().min(1),
+      name: z.string().trim(),
+      rollNo: z.string().trim(),
+      roomNo: z.string().trim(),
+      seatNo: z.string().trim(),
     }),
   ).min(1),
 });
