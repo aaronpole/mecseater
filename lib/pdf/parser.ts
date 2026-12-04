@@ -145,16 +145,5 @@ export async function parsePdfBytes(pdfBytes: Buffer): Promise<ParsedArrangement
     throw new PdfParserServiceError('PDF parser service returned invalid parsed data.', 502);
   }
 
-  const rollNumbers = new Set<string>();
-  const seats = new Set<string>();
-  for (const record of result.data.records) {
-    const roomSeat = `${record.roomNo}\u0000${record.seatNo}`;
-    if (rollNumbers.has(record.rollNo.toLowerCase()) || seats.has(roomSeat.toLowerCase())) {
-      throw new PdfParserServiceError('PDF parser service returned conflicting student records.', 502);
-    }
-    rollNumbers.add(record.rollNo.toLowerCase());
-    seats.add(roomSeat.toLowerCase());
-  }
-
   return result.data;
 }
