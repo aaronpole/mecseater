@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   }
 
   const fileBytes = Buffer.from(await file.arrayBuffer());
-  let parsed;
+  let parsed: Awaited<ReturnType<typeof parsePdfBytes>>;
   try {
     parsed = await parsePdfBytes(fileBytes);
   } catch (error) {
