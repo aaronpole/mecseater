@@ -400,7 +400,11 @@ export function UploadManager({
               id="pdf-upload-input"
               type="file"
               accept="application/pdf"
-              onChange={(event: ChangeEvent<HTMLInputElement>) => setFile(event.target.files?.[0] || null)}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                setFile(event.target.files?.[0] || null);
+                setPreviewRecords(null);
+                setPreviewMeta(null);
+              }}
               className="sr-only"
             />
             <label
