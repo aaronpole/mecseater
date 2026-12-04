@@ -58,7 +58,7 @@ def extract_room_header(lines, index):
 def parse_inline_student_row(line):
     """Parse a full student row when PDF extraction keeps columns on one line."""
     match = re.fullmatch(
-        r"(?:(\d+)\s+)?([A-Z]\d{2,3})\s+([A-Z0-9]+)\s+(.+?)\s+([A-Z]{2,6}\d{3,4})",
+        r"(?:(\d+)\s+)?(\S+)\s+(\S+)\s+(.+?)\s+(\S+)",
         line.strip(),
         re.IGNORECASE,
     )
