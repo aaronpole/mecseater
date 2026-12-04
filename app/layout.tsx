@@ -8,6 +8,9 @@ import { Footer } from '@/components/footer';
 export const metadata: Metadata = {
   title: 'MECSeater — Student Exam Seating Lookup',
   description: 'Instant exam hall and seat allocation lookup for students.',
+  other: {
+    'google-adsense-account': 'ca-pub-1983616767158216',
+  },
 };
 
 export const viewport: Viewport = {
