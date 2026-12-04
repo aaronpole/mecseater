@@ -49,6 +49,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'The PDF could not be inspected.' }, { status: 400 });
   }
 
+  const editedRecordsValue = formData.get('records');
+  if (editedRecordsValue && typeof editedRecordsValue === 'string') {
+    try {
+      const editedRecords = JSON.parse(editedRecordsValue);
+      if (!Array.isArray(editedRecords) || editedRecords.length === 0 || editedRecords.length > 5000 ||
+          editedRecords.some((record) => !record || ['name', 'rollNo', 'roomNo', 'seatNo'].some(
+            (key) => typeof record[key] !== 'string' || record[key].length > 300
+          ))) {
+        return NextResponse.json({ error: 'The reviewed student records are invalid.' }, { status: 400 });
+      }
+      parsed.records = editedRecords.map(({ name, rollNo, roomNo, seatNo }) => ({
+        name: name.trim(), rollNo: rollNo.trim(), roomNo: roomNo.trim(), seatNo: seatNo.trim(),
+      }));
+      if (parsed.records.some((record) => !record.name || !record.rollNo || !record.roomNo || !record.seatNo)) {
+        return NextResponse.json({ error: 'Complete all four fields for every student before publishing.' }, { status: 400 });
+      }
+    } catch {
+      return NextResponse.json({ error: 'The reviewed student records could not be read.' }, { status: 400 });
+    }
+  }
+
   if (formData.get('preview') === 'true') {
     return NextResponse.json({
       preview: true,
