@@ -14,19 +14,6 @@ def is_course_code(value):
     return bool(re.fullmatch(r"[A-Z]{2,6}\d{3,4}", value.upper()))
 
 
-def is_roll_number(value):
-    normalized = value.strip().upper()
-    # Legacy IDs (for example, 24ME001) and KTU IDs with institute,
-    # year, programme, and optional work-programme components.
-    return bool(
-        re.fullmatch(r"(?:\d{2}[A-Z]{2,3}\d{3}|[A-Z]{2,4}\d{2}[A-Z]{2,5}\d{3})", normalized)
-    )
-
-
-def is_seat_number(value):
-    return bool(re.fullmatch(r"[A-Z]\d{2,3}", value.upper()))
-
-
 def extract_room_header(lines, index):
     """Handle ROOM 107, ROOM NO. 107, and ROOM followed by 107."""
     line = lines[index].strip()
@@ -185,34 +172,6 @@ def parse_pdf(pdf_path):
                             records.append({"name": name, "rollNo": roll.strip(), "roomNo": current_room, "seatNo": seat.strip()})
                             index = j
                             continue
-            elif False and is_seat_number(line) and current_room and index + 1 < len(lines):
-                seat = line
-                roll = lines[index + 1]
-                if is_roll_number(roll):
-                    name_parts = []
-                    j = index + 2
-                    course_code = None
-                    while j < len(lines):
-                        token = lines[j]
-                        if is_course_code(token):
-                            course_code = token
-                            break
-                        name_parts.append(token)
-                        j += 1
-
-                    if course_code and name_parts:
-                        name = normalize_name(name_parts)
-                        record = {"name": name, "rollNo": roll.upper(), "roomNo": current_room, "seatNo": seat.upper()}
-                        if record["rollNo"] in seen_rolls:
-                            raise ValueError(f"Duplicate roll number found: {record['rollNo']}")
-                        if record["roomNo"] in seen_seats and record["seatNo"] in seen_seats[record["roomNo"]]:
-                            raise ValueError(f"Conflicting seat assignment found for room {record['roomNo']} seat {record['seatNo']}")
-                        seen_rolls[record["rollNo"]] = True
-                        seen_seats.setdefault(record["roomNo"], set()).add(record["seatNo"])
-                        records.append(record)
-                        index = j + 1
-                        continue
-
             index += 1
 
     if not records:
