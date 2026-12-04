@@ -24,13 +24,6 @@ export async function POST(request: NextRequest) {
     return auth;
   }
 
-  if (!isPdfStorageEnabled()) {
-    return NextResponse.json(
-      { error: 'Private PDF storage is not configured.' },
-      { status: 503 },
-    );
-  }
-
   const formData = await request.formData();
   const file = formData.get('file');
 
@@ -46,6 +39,32 @@ export async function POST(request: NextRequest) {
   }
 
   const fileBytes = Buffer.from(await file.arrayBuffer());
+  let parsed;
+  try {
+    parsed = await parsePdfBytes(fileBytes);
+  } catch (error) {
+    if (error instanceof PdfParserServiceError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    return NextResponse.json({ error: 'The PDF could not be inspected.' }, { status: 400 });
+  }
+
+  if (formData.get('preview') === 'true') {
+    return NextResponse.json({
+      preview: true,
+      examDate: parsed.examDate,
+      slot: parsed.slot,
+      records: parsed.records,
+    });
+  }
+
+  if (!isPdfStorageEnabled()) {
+    return NextResponse.json(
+      { error: 'Private PDF storage is not configured.' },
+      { status: 503 },
+    );
+  }
+
   const objectKey = createPdfObjectKey();
   let cleanupPending = false;
   let stagedObjectRegistered = false;
@@ -57,7 +76,6 @@ export async function POST(request: NextRequest) {
     stagedObjectRegistered = true;
     await uploadPrivatePdf(objectKey, fileBytes);
 
-    const parsed = await parsePdfBytes(fileBytes);
     const dateCheck = validateExamDate(parsed.examDate);
     if (!dateCheck.valid) {
       throw new Error(dateCheck.reason);
